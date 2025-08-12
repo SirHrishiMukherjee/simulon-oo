@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Simulonic Fatalistic Doom — OOT vs HG</title>
+<style>
+  :root{
+    --bg:#0d0f13;          /* canvas background */
+    --panel:#121621;       /* control panel */
+    --ink:#e2e8f0;         /* text color */
+    --muted:#8a94a7;       /* dim text */
+    --accent:#7cdd87;      /* autonomy/green */
+    --danger:#ff4d5a;      /* doom/red */
+    --wire:#7aaaff;        /* OOT links */
+    --gold:#f7c948;        /* focus */
+    --card:#151a25;        /* cards */
+    --shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:linear-gradient(180deg,#0b0e12 0%, #0e1320 100%);
+    color:var(--ink); font:14px/1.35 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    display:flex; flex-direction:column;
+  }
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 18px; background:#0c111b; border-bottom:1px solid #1b2232; position:sticky; top:0; z-index:5;
+  }
+  .brand{display:flex; gap:10px; align-items:center}
+  .logo{width:28px; height:28px; border-radius:8px; background: conic-gradient(from 210deg,var(--accent),#74f3e2,#6aa3ff,#b07cff,#ff7aa8,#ffb56a,var(--accent)); box-shadow:0 0 30px rgba(124,221,135,.25) inset, 0 0 12px rgba(124,221,135,.35);}
+  .title{font-weight:700; letter-spacing:.2px}
+  .subtitle{opacity:.65; font-size:12px}
+  .bar{display:flex; gap:10px; align-items:center}
+  .btn{background:var(--card); border:1px solid #222a3b; color:var(--ink); padding:8px 12px; border-radius:10px; cursor:pointer; box-shadow:var(--shadow); transition:.2s transform, .2s background, .2s border-color}
+  .btn:hover{transform:translateY(-1px); border-color:#2f3b56}
+  .btn:active{transform:translateY(0)}
+
+  main{display:grid; grid-template-columns: 360px 1fr; gap:16px; padding:16px; min-height:0; height:calc(100% - 60px)}
+  @media (max-width: 980px){ main{grid-template-columns:1fr; height:auto} }
+
+  /* Left: Control Panel */
+  .panel{
+    background:var(--panel); border:1px solid #1b2232; border-radius:16px; padding:14px; box-shadow:var(--shadow);
+    display:flex; flex-direction:column; gap:12px; min-height:0;
+  }
+  .section{background:var(--card); border:1px solid #1f2738; border-radius:12px; padding:12px}
+  .section h3{margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.12em; color:#b9c2d6}
+  .row{display:grid; grid-template-columns:1fr auto; align-items:center; gap:10px; margin:10px 0}
+  .row .hint{color:var(--muted); font-size:12px}
+  input[type="range"]{width:180px}
+  .toggle{display:flex; align-items:center; gap:8px}
+  .toggle input{accent-color:#78e38a}
+  .pill{display:inline-flex; gap:6px; background:#0e1422; border:1px solid #232c42; border-radius:999px; padding:4px 8px; align-items:center}
+  .pill .dot{width:8px; height:8px; border-radius:50%}
+  .kv{display:flex; justify-content:space-between; font-size:12px; color:var(--muted)}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .grid3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px}
+  .preset{background:#10172a; border:1px dashed #2a3550}
+  .input{width:100%; padding:8px 10px; background:#0f1422; color:var(--ink); border:1px solid #25314a; border-radius:10px}
+
+  /* Right: Viz Area */
+  .stage{position:relative; background:var(--panel); border:1px solid #1b2232; border-radius:16px; overflow:hidden; min-height:300px}
+  canvas{display:block; width:100%; height:100%; background:var(--bg)}
+  .overlay{position:absolute; inset:0; pointer-events:none}
+  .legend{position:absolute; right:10px; top:10px; background:rgba(16,20,34,.78); border:1px solid #2a3550; border-radius:12px; padding:10px; pointer-events:auto}
+  .legend h4{margin:0 0 6px; font-size:12px; color:#c7d2e5}
+  .legend .i{display:flex; align-items:center; gap:8px; font-size:12px; color:#c8d0e2; margin:4px 0}
+  .sw{width:14px; height:14px; border-radius:50%}
+  .sw.square{border-radius:3px}
+
+  .meters{position:absolute; left:10px; top:10px; display:grid; gap:8px; pointer-events:auto}
+  .meter{background:#0f1422; border:1px solid #26314a; border-radius:10px; padding:8px; width:210px}
+  .meter h5{margin:0 0 6px; font-size:12px; color:#b9c2d6}
+  .barwrap{height:10px; background:#0d1321; border:1px solid #202940; border-radius:999px; overflow:hidden}
+  .barin{height:100%; width:50%}
+
+  .dragger{position:absolute; top:0; height:100%; width:2px; background:linear-gradient(var(--gold), #ffd46a); box-shadow:0 0 8px rgba(247,201,72,.8); cursor:ew-resize}
+  .drag-handle{position:absolute; top:50%; left:-10px; transform:translateY(-50%); width:22px; height:22px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #fff, #ffd46a); border:1px solid #704e12}
+
+  footer{padding:10px 16px; color:var(--muted); display:flex; justify-content:space-between; align-items:center}
+  .table{width:100%; overflow:auto}
+  table{width:100%; border-collapse:collapse; font-size:12px}
+  th,td{border-bottom:1px solid #1f2738; padding:8px}
+  th{text-align:left; color:#c6cee0}
+
+  .tag{display:inline-flex; gap:6px; align-items:center; padding:4px 8px; border-radius:999px; background:#0f1626; border:1px solid #26314a; font-size:12px}
+  .tag .chip{width:8px; height:8px; border-radius:50%}
+
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div>
+        <div class="title">Simulonic Fatalistic Doom</div>
+        <div class="subtitle">Object‑Oriented Thinking (OOT) Agents vs Hunter‑Gatherer (HG) Agents</div>
+      </div>
+    </div>
+    <div class="bar">
+      <button class="btn" id="preset-balanced">Balanced</button>
+      <button class="btn" id="preset-doom">Fatalistic Doom</button>
+      <button class="btn" id="preset-rebel">Autonomy Rebellion</button>
+      <button class="btn" id="preset-shock">Resource Shock</button>
+      <button class="btn" id="btn-snapshot">Export PNG</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Controls -->
+    <aside class="panel" aria-label="Controls">
+      <section class="section">
+        <h3>Paradigm Mix</h3>
+        <div class="row">
+          <div>
+            <div class="pill"><span class="dot" style="background:#7aaaff"></span> OOT (Object‑Oriented)</div>
+          </div>
+          <div class="kv"><span id="ootPctLbl">50%</span></div>
+        </div>
+        <div class="row">
+          <input type="range" id="mixOOT" min="0" max="100" value="50" />
+          <div class="hint">Share of OOT agents</div>
+        </div>
+        <div class="row">
+          <div class="pill"><span class="dot" style="background:#78e38a"></span> HG (Hunter‑Gatherer)</div>
+          <div class="kv"><span id="hgPctLbl">50%</span></div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h3>Global Forces</h3>
+        <div class="row">
+          <input type="range" id="fatalism" min="0" max="100" value="40" />
+          <div class="hint">Fatalism</div>
+        </div>
+        <div class="row">
+          <input type="range" id="doom" min="0" max="100" value="35" />
+          <div class="hint">Doom Pressure</div>
+        </div>
+        <div class="row">
+          <input type="range" id="scarcity" min="0" max="100" value="45" />
+          <div class="hint">Resource Scarcity</div>
+        </div>
+        <div class="row">
+          <input type="range" id="abstraction" min="0" max="100" value="60" />
+          <div class="hint">Tech Abstraction (OOT)</div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h3>Capabilities</h3>
+        <div class="grid2">
+          <label class="toggle"><input type="checkbox" id="determinism" checked/> Deterministic Laws (OOT)</label>
+          <label class="toggle"><input type="checkbox" id="ritual"/> Ritual Constraints (HG)</label>
+          <label class="toggle"><input type="checkbox" id="ownership" checked/> Tool Ownership (OOT)</label>
+          <label class="toggle"><input type="checkbox" id="foraging" checked/> Foraging Flexibility (HG)</label>
+        </div>
+      </section>
+
+      <section class="section preset">
+        <h3>String Theory Separator</h3>
+        <div class="row" style="grid-template-columns:1fr;">
+          <input class="input" id="stringSep" placeholder="e.g., Fatalism | Doom | Autonomy | Hunt" />
+        </div>
+        <div class="kv"><span class="hint">Keywords tweak sliders on Enter: Fatalism, Doom, Autonomy, Hunt, Order, Chaos, Scarcity, Abstraction</span></div>
+      </section>
+
+      <section class="section">
+        <h3>About</h3>
+        <div class="hint">OOT agents build structured object graphs and prefer stable, abstracted environments. HG agents roam, seeking local optima (resources/shelter), adapting quickly to shocks. Fatalism compresses autonomy; Doom amplifies negative feedback loops.</div>
+      </section>
+    </aside>
+
+    <!-- Visualization Stage -->
+    <section class="stage" aria-label="Visualization">
+      <canvas id="cx"></canvas>
+      <div class="overlay">
+        <div class="meters">
+          <div class="meter">
+            <h5>Doom Index</h5>
+            <div class="barwrap"><div class="barin" id="doomBar" style="background:linear-gradient(90deg,var(--danger),#ff9aa3);"></div></div>
+            <div class="kv"><span id="doomLabel">0.42</span><span>Higher = worse</span></div>
+          </div>
+          <div class="meter">
+            <h5>Autonomy Field</h5>
+            <div class="barwrap"><div class="barin" id="autoBar" style="background:linear-gradient(90deg,#67f39d,#c2ffd0);"></div></div>
+            <div class="kv"><span id="autoLabel">0.58</span><span>Higher = freer</span></div>
+          </div>
+        </div>
+        <div class="legend">
+          <h4>Legend</h4>
+          <div class="i"><span class="sw square" style="background:#7aaaff"></span> OOT Agent (node)</div>
+          <div class="i"><span class="sw" style="background:#78e38a"></span> HG Agent (boid)</div>
+          <div class="i"><span class="sw" style="background:var(--danger)"></span> Doom Field</div>
+          <div class="i"><span class="sw" style="background:var(--accent)"></span> Autonomy Zone</div>
+          <div class="i"><span class="sw square" style="background:var(--gold)"></span> Structure Threshold (drag)</div>
+        </div>
+      </div>
+      <div id="dragLine" class="dragger"><div class="drag-handle" title="Drag to shift Order ↔ Wild"></div></div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="tag"><span class="chip" style="background:#7aaaff"></span> OOT nodes: <span id="ootCount">—</span></div>
+    <div class="tag"><span class="chip" style="background:#78e38a"></span> HG boids: <span id="hgCount">—</span></div>
+    <div class="tag"><span class="chip" style="background:var(--danger)"></span> Scarcity hotspots: <span id="hotCount">—</span></div>
+  </footer>
+
+<script>
+(() => {
+  // ---------- State ----------
+  const S = {
+    width: 1280, height: 720,
+    agentsOOT: [], agentsHG: [], links: [],
+    scarcitySpots: [],
+    doom: 0.35, fatalism: 0.4, scarcity: 0.45, abstraction: 0.6,
+    determinism: true, ritual: false, ownership: true, foraging: true,
+    mixOOT: 0.5,
+    thresholdX: 0.5, // draggable structural threshold (0..1 across width)
+    running: true,
+  };
+
+  // ---------- DOM ----------
+  const cx = document.getElementById('cx');
+  const doomBar = document.getElementById('doomBar');
+  const autoBar = document.getElementById('autoBar');
+  const doomLabel = document.getElementById('doomLabel');
+  const autoLabel = document.getElementById('autoLabel');
+  const dragLine = document.getElementById('dragLine');
+  const ootCount = document.getElementById('ootCount');
+  const hgCount = document.getElementById('hgCount');
+  const hotCount = document.getElementById('hotCount');
+
+  // Controls
+  const mixOOT = document.getElementById('mixOOT');
+  const fatalism = document.getElementById('fatalism');
+  const doom = document.getElementById('doom');
+  const scarcity = document.getElementById('scarcity');
+  const abstraction = document.getElementById('abstraction');
+  const determinism = document.getElementById('determinism');
+  const ritual = document.getElementById('ritual');
+  const ownership = document.getElementById('ownership');
+  const foraging = document.getElementById('foraging');
+  const stringSep = document.getElementById('stringSep');
+
+  const ootPctLbl = document.getElementById('ootPctLbl');
+  const hgPctLbl = document.getElementById('hgPctLbl');
+
+  const presetBalanced = document.getElementById('preset-balanced');
+  const presetDoom = document.getElementById('preset-doom');
+  const presetRebel = document.getElementById('preset-rebel');
+  const presetShock = document.getElementById('preset-shock');
+  const btnSnap = document.getElementById('btn-snapshot');
+
+  // ---------- Helpers ----------
+  const R = (min,max)=>Math.random()*(max-min)+min;
+  const RI = (min,max)=>Math.floor(R(min,max+1));
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+  function resize(){
+    const rect = cx.parentElement.getBoundingClientRect();
+    S.width = Math.max(600, rect.width);
+    S.height = Math.max(360, rect.height);
+    cx.width = S.width; cx.height = S.height;
+    dragLine.style.left = (S.thresholdX*S.width - 1) + 'px';
+  }
+
+  window.addEventListener('resize', resize);
+
+  function init(){
+    resize();
+    makeSpots();
+    makeAgents();
+    hookControls();
+    requestAnimationFrame(loop);
+  }
+
+  function makeSpots(){
+    const n = 5 + Math.round(S.scarcity*6);
+    S.scarcitySpots = Array.from({length:n}, () => ({
+      x:R(80,S.width-80), y:R(80,S.height-80), r:R(60,160)
+    }));
+  }
+
+  function makeAgents(){
+    const N = 120; // total agents
+    const nOOT = Math.round(N*S.mixOOT);
+    const nHG = N - nOOT;
+    S.agentsOOT = Array.from({length:nOOT}, () => ({
+      type:'OOT', x:R(0,S.width), y:R(0,S.height),
+      vx:R(-0.25,0.25), vy:R(-0.25,0.25),
+      mass:R(1,2), lock:Math.random()<S.fatalism*0.5,
+      color:'#9fc4ff'
+    }));
+    S.agentsHG = Array.from({length:nHG}, () => ({
+      type:'HG', x:R(0,S.width), y:R(0,S.height),
+      vx:R(-0.6,0.6), vy:R(-0.6,0.6),
+      mass:R(0.8,1.4), ritual:Math.random()< (S.ritual?0.35:0.1),
+      color:'#8cf1a2'
+    }));
+
+    // OOT links (object graph)
+    S.links = [];
+    for(let i=0;i<S.agentsOOT.length;i++){
+      for(let j=i+1;j<S.agentsOOT.length;j++){
+        if(Math.random()<0.05){
+          S.links.push({i,j,w:R(0.5,1.5)});
+        }
+      }
+    }
+
+    ootCount.textContent = S.agentsOOT.length;
+    hgCount.textContent = S.agentsHG.length;
+    hotCount.textContent = S.scarcitySpots.length;
+  }
+
+  function hookControls(){
+    function updateMix(){
+      S.mixOOT = mixOOT.value/100; ootPctLbl.textContent = Math.round(S.mixOOT*100)+'%'; hgPctLbl.textContent = (100-Math.round(S.mixOOT*100))+'%'; makeAgents();
+    }
+    mixOOT.addEventListener('input', updateMix);
+
+    fatalism.addEventListener('input', e=>{S.fatalism=e.target.value/100});
+    doom.addEventListener('input', e=>{S.doom=e.target.value/100});
+    scarcity.addEventListener('input', e=>{S.scarcity=e.target.value/100; makeSpots()});
+    abstraction.addEventListener('input', e=>{S.abstraction=e.target.value/100});
+
+    determinism.addEventListener('change', e=>S.determinism=e.target.checked);
+    ritual.addEventListener('change', e=>S.ritual=e.target.checked);
+    ownership.addEventListener('change', e=>S.ownership=e.target.checked);
+    foraging.addEventListener('change', e=>S.foraging=e.target.checked);
+
+    stringSep.addEventListener('keydown', (e)=>{
+      if(e.key==='Enter') applyStringSep(e.target.value);
+    });
+
+    presetBalanced.onclick=()=>{
+      setVals({mixOOT:50,fatalism:40,doom:35,scarcity:45,abstraction:60,det:true,rit:false,own:true,forg:true,th:50});
+    };
+    presetDoom.onclick=()=>{
+      setVals({mixOOT:70,fatalism:80,doom:85,scarcity:60,abstraction:75,det:true,rit:true,own:true,forg:false,th:70});
+    };
+    presetRebel.onclick=()=>{
+      setVals({mixOOT:35,fatalism:20,doom:20,scarcity:35,abstraction:45,det:false,rit:false,own:false,forg:true,th:35});
+    };
+    presetShock.onclick=()=>{
+      setVals({mixOOT:45,fatalism:55,doom:65,scarcity:80,abstraction:50,det:true,rit:true,own:true,forg:true,th:58});
+    };
+
+    btnSnap.onclick=()=>{
+      const a=document.createElement('a');
+      a.download='simulonic_fatalistic_doom.png';
+      a.href=cx.toDataURL('image/png');
+      a.click();
+    };
+
+    // Drag line
+    let dragging=false;
+    const stage = cx.parentElement;
+    stage.addEventListener('pointerdown', (e)=>{
+      const rect=stage.getBoundingClientRect();
+      const x=e.clientX-rect.left;
+      const lineX=S.thresholdX*S.width;
+      if(Math.abs(x-lineX)<16){ dragging=true; stage.setPointerCapture(e.pointerId); }
+    });
+    stage.addEventListener('pointermove', (e)=>{
+      if(!dragging) return; const rect=stage.getBoundingClientRect();
+      const x=e.clientX-rect.left; S.thresholdX = clamp(x/S.width, 0.05, 0.95);
+      dragLine.style.left = (S.thresholdX*S.width - 1) + 'px';
+    });
+    stage.addEventListener('pointerup', (e)=>{ dragging=false; });
+  }
+
+  function setVals(v){
+    mixOOT.value=v.mixOOT; fatalism.value=v.fatalism; doom.value=v.doom; scarcity.value=v.scarcity; abstraction.value=v.abstraction;
+    determinism.checked=v.det; ritual.checked=v.rit; ownership.checked=v.own; foraging.checked=v.forg;
+    S.thresholdX = v.th/100; dragLine.style.left = (S.thresholdX*S.width - 1) + 'px';
+    S.fatalism=v.fatalism/100; S.doom=v.doom/100; S.scarcity=v.scarcity/100; S.abstraction=v.abstraction/100; S.determinism=v.det; S.ritual=v.rit; S.ownership=v.own; S.foraging=v.forg; S.mixOOT=v.mixOOT/100;
+    ootPctLbl.textContent = v.mixOOT+'%'; hgPctLbl.textContent = (100-v.mixOOT)+'%'; makeSpots(); makeAgents();
+  }
+
+  function applyStringSep(text){
+    const parts = text.split('|').map(s=>s.trim().toLowerCase());
+    let dS={};
+    for(const p of parts){
+      if(p.includes('fatal')) dS.fatalism = clamp((S.fatalism*100 + 15),0,100);
+      if(p.includes('doom')) dS.doom = clamp((S.doom*100 + 20),0,100);
+      if(p.includes('auton')) dS.fatalism = clamp((S.fatalism*100 - 20),0,100);
+      if(p.includes('hunt')||p.includes('gather')) dS.mixOOT = clamp((S.mixOOT*100 - 10),0,100);
+      if(p.includes('order')) dS.mixOOT = clamp((S.mixOOT*100 + 10),0,100);
+      if(p.includes('chaos')) dS.doom = clamp((S.doom*100 + 10),0,100);
+      if(p.includes('scarcity')) dS.scarcity = clamp((S.scarcity*100 + 15),0,100);
+      if(p.includes('abstr')) dS.abstraction = clamp((S.abstraction*100 + 10),0,100);
+    }
+    setVals({
+      mixOOT: dS.mixOOT ?? Math.round(S.mixOOT*100),
+      fatalism: dS.fatalism ?? Math.round(S.fatalism*100),
+      doom: dS.doom ?? Math.round(S.doom*100),
+      scarcity: dS.scarcity ?? Math.round(S.scarcity*100),
+      abstraction: dS.abstraction ?? Math.round(S.abstraction*100),
+      det: S.determinism, rit: S.ritual, own: S.ownership, forg: S.foraging,
+      th: Math.round(S.thresholdX*100)
+    });
+  }
+
+  // ---------- Dynamics ----------
+  function scarcityField(x,y){
+    // Returns 0..1, higher = more scarce (bad)
+    let v=0;
+    for(const s of S.scarcitySpots){
+      const dx=x-s.x, dy=y-s.y; const d=Math.hypot(dx,dy);
+      const t = Math.max(0, 1 - d/s.r);
+      v += t*t; // smooth hill
+    }
+    v = clamp(v,0,1);
+    return v * S.scarcity;
+  }
+
+  function autonomyField(x){
+    // Left of threshold = structure/order; right = wild/roam.
+    const th = S.thresholdX*S.width;
+    const d = clamp( (x<th? (th-x)/th : (x-th)/(S.width-th)), 0, 1);
+    // More autonomy on the "wild" side; reduce by fatalism
+    const base = (x>th ? 0.8*d : 0.3*(1-d));
+    return clamp(base * (1 - S.fatalism*0.85), 0, 1);
+  }
+
+  function doomIndex(){
+    // Aggregate doom pressure influenced by fatalism, scarcity topology, and abstraction mismatch
+    // More OOT under high abstraction lowers doom; HG under scarcity raises doom
+    const pOOT = S.agentsOOT.length/(S.agentsOOT.length+S.agentsHG.length+1e-9);
+    const abstrFit = S.abstraction* (pOOT>0? (0.6 + 0.4*pOOT) : 0.2);
+    const scarcityLoad = S.scarcitySpots.length>0 ? S.scarcity : 0.2;
+    let idx = S.doom*0.6 + S.fatalism*0.5 + scarcityLoad*0.4 - abstrFit*0.3;
+    idx = clamp(idx, 0, 1);
+    return idx;
+  }
+
+  function step(dt){
+    const thx = S.thresholdX*S.width;
+
+    // OOT: gravitate toward threshold (order) and their linked neighbors; high fatalism reduces motion
+    for(const a of S.agentsOOT){
+      let ax=0, ay=0;
+      // spring to threshold band
+      const dx = thx - a.x; ax += dx*0.0008*(S.determinism?1.4:0.7);
+      // toward neighbors (object graph cohesion)
+      for(const L of S.links){
+        const n = (S.agentsOOT[L.i]===a)? S.agentsOOT[L.j] : (S.agentsOOT[L.j]===a? S.agentsOOT[L.i] : null);
+        if(!n) continue; const ddx=n.x-a.x, ddy=n.y-a.y; const d=Math.hypot(ddx,ddy)+1e-6; const f = (d>80? 0.0009 : -0.0009)*(S.abstraction*1.1);
+        ax += f*ddx; ay += f*ddy;
+      }
+      // scarcity pushes away
+      const sc = scarcityField(a.x,a.y); ax += (Math.random()-.5)*sc*0.02; ay += (Math.random()-.5)*sc*0.02;
+      // damping from fatalism
+      const damp = 1 - S.fatalism*0.8; a.vx = a.vx*damp + ax*dt*60; a.vy = a.vy*damp + ay*dt*60;
+      a.x += a.vx; a.y += a.vy; wrap(a);
+    }
+
+    // HG: boid-like toward autonomy and away from scarcity; ritual reduces randomness
+    for(const b of S.agentsHG){
+      let ax=0, ay=0;
+      const auto = autonomyField(b.x);
+      ax += (Math.random()-.5) * (S.foraging? 0.6 : 0.25) * (1 + auto);
+      ay += (Math.random()-.5) * (S.foraging? 0.6 : 0.25) * (1 + auto);
+      // push away from scarcity
+      const sc = scarcityField(b.x,b.y);
+      ax -= (Math.random())*sc*0.6; ay -= (Math.random())*sc*0.6;
+      // mild alignment with nearby HG
+      let nx=0, ny=0, c=0; for(const o of S.agentsHG){ const d=Math.hypot(o.x-b.x,o.y-b.y); if(d>0 && d<60){ nx+=o.vx; ny+=o.vy; c++; } }
+      if(c>0){ ax += (nx/c - b.vx)*0.02; ay += (ny/c - b.vy)*0.02; }
+      // ritual constrains movement
+      const rit = S.ritual? 0.6:1.0; b.vx = (b.vx + ax*dt*60)*rit; b.vy = (b.vy + ay*dt*60)*rit;
+      b.x += b.vx; b.y += b.vy; wrap(b);
+    }
+  }
+
+  function wrap(a){
+    if(a.x<0) a.x+=S.width; if(a.x>S.width) a.x-=S.width;
+    if(a.y<0) a.y+=S.height; if(a.y>S.height) a.y-=S.height;
+  }
+
+  function draw(){
+    const g = cx.getContext('2d');
+    g.clearRect(0,0,S.width,S.height);
+
+    // Background field: autonomy vs doom gradient
+    const doomIdx = doomIndex();
+    const grd = g.createLinearGradient(0,0,S.width,0);
+    grd.addColorStop(0, `rgba(124,221,135,0.20)`); // autonomy side
+    grd.addColorStop(S.thresholdX, `rgba(124,221,135,0.10)`);
+    grd.addColorStop(S.thresholdX+0.0001, `rgba(255,77,90,0.15)`);
+    grd.addColorStop(1, `rgba(255,77,90,${0.25+doomIdx*0.25})`);
+    g.fillStyle = grd; g.fillRect(0,0,S.width,S.height);
+
+    // Scarcity spots (red fog)
+    for(const s of S.scarcitySpots){
+      const rg = g.createRadialGradient(s.x,s.y,10, s.x,s.y,s.r);
+      rg.addColorStop(0, `rgba(255,77,90,${0.22*S.scarcity})`);
+      rg.addColorStop(1, 'rgba(255,77,90,0)');
+      g.fillStyle=rg; g.beginPath(); g.arc(s.x,s.y,s.r,0,Math.PI*2); g.fill();
+    }
+
+    // Structure threshold line
+    g.save();
+    g.strokeStyle = '#ffd46a'; g.lineWidth = 2; g.setLineDash([8,6]);
+    const thx = S.thresholdX*S.width;
+    g.beginPath(); g.moveTo(thx,0); g.lineTo(thx,S.height); g.stroke();
+    g.restore();
+
+    // OOT links
+    g.save(); g.strokeStyle = '#7aaaff44'; g.lineWidth=1.1;
+    for(const L of S.links){
+      const a=S.agentsOOT[L.i], b=S.agentsOOT[L.j];
+      if(!a||!b) continue; g.globalAlpha=0.8; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke();
+    }
+    g.restore();
+
+    // OOT agents (squares)
+    for(const a of S.agentsOOT){
+      g.save();
+      const s = 5 + 2*a.mass + S.abstraction*2;
+      g.fillStyle = a.color; g.globalAlpha = 0.9;
+      g.translate(a.x,a.y); g.rotate((a.vx+a.vy)*0.05);
+      g.fillRect(-s/2,-s/2,s,s);
+      g.restore();
+    }
+
+    // HG agents (circles)
+    for(const b of S.agentsHG){
+      g.save();
+      const r = 3 + 1.5*b.mass; g.globalAlpha=0.95; g.fillStyle=b.color;
+      g.beginPath(); g.arc(b.x,b.y,r,0,Math.PI*2); g.fill();
+      g.restore();
+    }
+
+    // Overlay indicators (meters)
+    const doomIdxClamped = clamp(doomIdx,0,1);
+    doomBar.style.width = (doomIdxClamped*100)+'%';
+    autoBar.style.width = ((1 - S.fatalism*0.7) * 100)+'%';
+    doomLabel.textContent = doomIdxClamped.toFixed(2);
+    autoLabel.textContent = (1 - S.fatalism*0.7).toFixed(2);
+  }
+
+  // ---------- Loop ----------
+  let last=performance.now();
+  function loop(now){
+    const dt = Math.min(0.05,(now-last)/1000); last=now;
+    step(dt); draw();
+    if(S.running) requestAnimationFrame(loop);
+  }
+
+  // Boot
+  init();
+})();
+</script>
+</body>
+</html>
